@@ -1,0 +1,23 @@
+on: {push: {branches: ["ci-probe*"]}}
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        src: [new, old]
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 5}
+      - run: corepack enable
+      - uses: actions/setup-node@v6
+        with: {node-version-file: .node-version, cache: pnpm}
+      - run: pnpm install
+      - if: matrix.src == 'old'
+        run: git checkout HEAD~4 -- packages/service-core/src
+      - run: pnpm build
+      - shell: bash {0}
+        run: |
+          cd packages/service-core
+          for i in $(seq 1 15); do pnpm test test/src/AbstractReplicator.test.ts 2>&1 | grep -E "Tests  "; done
+          for i in 1 2 3; do pnpm test 2>&1 | grep -E "Tests  |FAIL "; done
